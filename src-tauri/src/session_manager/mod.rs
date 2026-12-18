@@ -2209,7 +2209,12 @@ impl SessionManager {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
     let gs = app.global_shortcut();
-    let _ = gs.on_shortcut("CommandOrControl+Shift+Escape", |app_cb, _hotkey, event| {
+    let shortcut = if cfg!(windows) {
+      "CommandOrControl+Alt+Shift+Escape"
+    } else {
+      "CommandOrControl+Shift+Escape"
+    };
+    let _ = gs.on_shortcut(shortcut, |app_cb, _hotkey, event| {
       if event.state == ShortcutState::Pressed {
         crate::desktop_tools::trigger_emergency_stop();
         let _ = app_cb.emit(

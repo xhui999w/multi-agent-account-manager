@@ -4516,7 +4516,7 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
         ${renderAppLogoSvg("glass-topbar-brand-img")}
-        <span class="glass-topbar-title">${tHtml("叠号")}</span>
+        <span class="glass-topbar-title">${state.platform === "windows" ? "叠号 Xhui" : tHtml("叠号")}</span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
@@ -8563,8 +8563,11 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   }
   if (modal.kind === "settings") {
     const saving = Boolean(modal.saving);
+    const defaultShortcut = state.platform === "windows"
+      ? "CommandOrControl+Alt+Shift+M"
+      : "CommandOrControl+Shift+M";
     const shortcutPresets = [
-      { label: t("默认"), val: "CommandOrControl+Shift+M" },
+      { label: t("默认"), val: defaultShortcut },
       { label: "Alt+Space", val: "Alt+Space" },
       { label: "Cmd/Ctrl+Alt+A", val: "CommandOrControl+Alt+A" },
       { label: t("禁用"), val: "" },
@@ -8749,7 +8752,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <label class="modal-desc" for="modal-shortcut-input">${tHtml("全局呼出 / 隐藏快捷键")}</label>
           <span class="shortcut-status-pill ${state.globalShortcutActive ? "ok" : state.globalShortcutError ? "err" : ""}" title="${escapeHtml(statusText)}">${escapeHtml(state.globalShortcutActive ? t("已生效") : state.globalShortcutError ? t("注册失败") : t("未启用"))}</span>
         </div>
-        <input id="modal-shortcut-input" class="modal-input" maxlength="80" placeholder="${tHtml("CommandOrControl+Shift+M（留空禁用）")}" value="${escapeHtml(modal.globalShortcut)}" autocomplete="off" spellcheck="false" ${saving ? "disabled" : ""} />
+        <input id="modal-shortcut-input" class="modal-input" maxlength="80" placeholder="${tHtml("{0}（留空禁用）", defaultShortcut)}" value="${escapeHtml(modal.globalShortcut)}" autocomplete="off" spellcheck="false" ${saving ? "disabled" : ""} />
         <div class="preset-chips">
           ${shortcutPresets
             .map(
@@ -10155,7 +10158,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <label class="modal-desc" for="cu-blocklist-input">${tHtml("安全黑名单（禁止在这些前台应用内执行键鼠操作，每行一个）")}</label>
         <textarea id="cu-blocklist-input" class="modal-input" rows="3" ${saving ? "disabled" : ""}>${escapeHtml(bModal.cuBlocklistDraft)}</textarea>
       </div>
-      <div class="modal-hint">${tHtml("急停快捷键：Cmd/Ctrl+Shift+Esc（执行中可随时一键中止）")}</div>
+      <div class="modal-hint">${tHtml("急停快捷键：{0}（执行中可随时一键中止）", desktopStopShortcutLabel(state.platform))}</div>
     `;
 
     const localMcpSt = bModal.localMcpStatus;
@@ -12847,6 +12850,10 @@ function formatDesktopControlLabel(p: DesktopControlProgressPayload): string {
     : t("正在控制电脑（{0} · 第 {1} 步）：{2}", name, p.step, action);
 }
 
+function desktopStopShortcutLabel(platform?: ManagerSnapshot["platform"]): string {
+  return platform === "windows" ? "Ctrl+Alt+Shift+Esc" : "Cmd/Ctrl+Shift+Esc";
+}
+
 function renderDesktopControlFloatingBar(): string {
   const p = desktopControlProgress;
   if (!p || !p.active) return "";
@@ -12855,7 +12862,7 @@ function renderDesktopControlFloatingBar(): string {
     <div id="desktop-control-bar" class="desktop-control-bar" role="status" aria-live="polite">
       <span class="desktop-control-dot" aria-hidden="true"></span>
       <span class="desktop-control-text" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-      <button id="desktop-control-stop-btn" class="desktop-control-stop-btn" type="button">${tHtml("停止控制 (Cmd/Ctrl+Shift+Esc)")}</button>
+      <button id="desktop-control-stop-btn" class="desktop-control-stop-btn" type="button">${tHtml("停止控制 ({0})", desktopStopShortcutLabel(snapshot?.platform))}</button>
     </div>
   `;
 }

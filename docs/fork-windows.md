@@ -10,6 +10,8 @@
 | 账号、聊天和登录态 | `%APPDATA%\com.xhui999w.diehao` |
 | 主窗口 WebView2 本地数据 | `%LOCALAPPDATA%\com.xhui999w.diehao` |
 | Cue 登录 | 在系统浏览器登录后，在应用内粘贴凭据 |
+| 默认呼出 / 隐藏 | `Ctrl+Alt+Shift+M` |
+| 电脑控制急停 | `Ctrl+Alt+Shift+Esc` |
 
 Cue 的授权页只接受固定的回调协议。Windows 分支版沿用已有的手动登录方式，以保留原版的系统回调处理器。
 
