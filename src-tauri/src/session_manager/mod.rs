@@ -39,6 +39,9 @@ use tokio::sync::Mutex;
 use url::Url;
 use uuid::Uuid;
 
+#[cfg(windows)]
+pub const APP_TITLE: &str = "叠号 Xhui";
+#[cfg(not(windows))]
 pub const APP_TITLE: &str = "叠号";
 const MAX_GROUP_MEMBERS: usize = 30;
 const BROWSER_LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);

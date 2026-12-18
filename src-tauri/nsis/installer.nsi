@@ -40,7 +40,7 @@ ${StrLoc}
 
 !define MANUFACTURER "{{manufacturer}}"
 !define PRODUCTNAME "{{product_name}}"
-!define INSTALLDIRNAME "Diehao"
+!define INSTALLDIRNAME "Diehao-Xhui"
 !define VERSION "{{version}}"
 !define VERSIONWITHBUILD "{{version_with_build}}"
 !define HOMEPAGE "{{homepage}}"
@@ -689,6 +689,13 @@ Section WebView2
 SectionEnd
 
 Section Install
+  ${If} ${FileExists} "$INSTDIR\multi-agent-account-manager.exe"
+  ${OrIf} ${FileExists} "$INSTDIR\叠号.exe"
+    MessageBox MB_OK|MB_ICONSTOP "此目录已有原版叠号。请为叠号 Xhui 选择独立目录。" /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+
   SetOutPath $INSTDIR
 
   !ifmacrodef NSIS_HOOK_PREINSTALL

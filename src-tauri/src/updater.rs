@@ -6,12 +6,24 @@ use tauri::AppHandle;
 use tauri::Emitter;
 use url::Url;
 
+#[cfg(not(windows))]
 const LATEST_MANIFEST_URL: &str =
   "https://github.com/ldjx7/multi-agent-account-manager/releases/latest/download/latest.json";
+#[cfg(not(windows))]
 const GITHUB_LATEST_API_URL: &str =
   "https://api.github.com/repos/ldjx7/multi-agent-account-manager/releases/latest";
+#[cfg(not(windows))]
 const RELEASES_PAGE_URL: &str =
   "https://github.com/ldjx7/multi-agent-account-manager/releases";
+#[cfg(windows)]
+const LATEST_MANIFEST_URL: &str =
+  "https://github.com/xhui999w/multi-agent-account-manager/releases/latest/download/latest.json";
+#[cfg(windows)]
+const GITHUB_LATEST_API_URL: &str =
+  "https://api.github.com/repos/xhui999w/multi-agent-account-manager/releases/latest";
+#[cfg(windows)]
+const RELEASES_PAGE_URL: &str =
+  "https://github.com/xhui999w/multi-agent-account-manager/releases";
 const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
   Some(v) => v,
   None => "",
@@ -24,6 +36,7 @@ fn is_allowed_http_loopback(url: &Url) -> bool {
       .is_some_and(|h| h.eq_ignore_ascii_case("127.0.0.1") || h.eq_ignore_ascii_case("localhost"))
 }
 
+#[cfg(not(windows))]
 fn server_releases_url() -> Option<String> {
   let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
   let parsed = Url::parse(clean).ok()?;
@@ -165,7 +178,10 @@ struct GithubAsset {
 }
 
 fn clean_version(raw: &str) -> &str {
-  raw.trim().trim_start_matches(['v', 'V'])
+  let raw = raw.trim();
+  #[cfg(windows)]
+  let raw = raw.strip_prefix("diehao-").unwrap_or(raw);
+  raw.trim_start_matches(['v', 'V'])
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -400,6 +416,7 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
   let platform_key = crate::platform::current_platform_name();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
 
+  #[cfg(not(windows))]
   if let Some(srv_url) = server_releases_url() {
     if let Ok((200..=299, body)) =
       fetch_text_with_status(app, &srv_url, &user_agent, Some("application/json")).await
@@ -1564,6 +1581,14 @@ pub async fn fetch_special_thanks(force: bool) -> Result<SpecialThanksInfo, Stri
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[cfg(windows)]
+  #[test]
+  fn compare_fork_release_tags() {
+    assert_eq!(clean_version("diehao-v0.9.4"), "0.9.4");
+    assert!(!is_newer_version("0.9.4", "diehao-v0.9.4"));
+    assert!(is_newer_version("0.9.4", "diehao-v0.9.5"));
+  }
 
   #[test]
   fn parse_special_thanks_and_qq_avatar_fallback() {

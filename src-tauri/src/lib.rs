@@ -3077,31 +3077,31 @@ async fn window_control(
 }
 
 #[cfg(desktop)]
-fn resolve_default_app_data_dir() -> Option<std::path::PathBuf> {
+fn resolve_default_app_data_dir(identifier: &str) -> Option<std::path::PathBuf> {
   #[cfg(target_os = "macos")]
   {
     return std::env::var_os("HOME").map(|home| {
       std::path::PathBuf::from(home)
         .join("Library")
         .join("Application Support")
-        .join("com.ldjx.accountmanager")
+        .join(identifier)
     });
   }
   #[cfg(windows)]
   {
     return std::env::var_os("APPDATA")
-      .map(|appdata| std::path::PathBuf::from(appdata).join("com.ldjx.accountmanager"));
+      .map(|appdata| std::path::PathBuf::from(appdata).join(identifier));
   }
   #[cfg(all(not(target_os = "macos"), not(windows)))]
   {
     if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-      return Some(std::path::PathBuf::from(xdg).join("com.ldjx.accountmanager"));
+      return Some(std::path::PathBuf::from(xdg).join(identifier));
     }
     std::env::var_os("HOME").map(|home| {
       std::path::PathBuf::from(home)
         .join(".local")
         .join("share")
-        .join("com.ldjx.accountmanager")
+        .join(identifier)
     })
   }
 }
@@ -3130,13 +3130,13 @@ where
 }
 
 #[cfg(desktop)]
-fn try_forward_cue_callback_from_cli() -> bool {
+fn try_forward_cue_callback_from_cli(identifier: &str) -> bool {
   use std::io::{Read, Write};
 
   let Some(raw_url) = extract_cue_callback_arg(std::env::args().skip(1)) else {
     return false;
   };
-  let Some(app_data_dir) = resolve_default_app_data_dir() else {
+  let Some(app_data_dir) = resolve_default_app_data_dir(identifier) else {
     return true;
   };
   let Ok(port_raw) = std::fs::read_to_string(app_data_dir.join("cue-callback-port")) else {
@@ -3171,8 +3171,9 @@ fn try_forward_cue_callback_from_cli() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let _ = rustls::crypto::ring::default_provider().install_default();
+  let context = tauri::generate_context!();
   #[cfg(desktop)]
-  if try_forward_cue_callback_from_cli() {
+  if try_forward_cue_callback_from_cli(&context.config().identifier) {
     return;
   }
 
@@ -3221,7 +3222,7 @@ pub fn run() {
 
         let toggle_item = MenuItem::with_id(app, "tray_toggle", "显示 / 隐藏窗口", true, None::<&str>)?;
         let sep_item = PredefinedMenuItem::separator(app)?;
-        let quit_item = MenuItem::with_id(app, "tray_quit", "退出叠号", true, None::<&str>)?;
+        let quit_item = MenuItem::with_id(app, "tray_quit", format!("退出{APP_TITLE}"), true, None::<&str>)?;
         let tray_menu = Menu::with_items(app, &[&toggle_item, &sep_item, &quit_item])?;
         let tray_icon = match app.default_window_icon().cloned() {
           Some(icon) => icon,
@@ -3230,7 +3231,7 @@ pub fn run() {
         let _tray = TrayIconBuilder::with_id("main-tray")
           .icon(tray_icon)
           .menu(&tray_menu)
-          .tooltip("叠号 · AI 助手账号切换器")
+          .tooltip(format!("{APP_TITLE} · AI 助手账号切换器"))
           .show_menu_on_left_click(false)
           .on_menu_event(|app_handle, event| match event.id().as_ref() {
             "tray_toggle" => SessionManager::toggle_main_window(app_handle),
@@ -3585,7 +3586,7 @@ pub fn run() {
       export_diagnostic_bundle,
       submit_diagnostic_report,
     ])
-    .build(tauri::generate_context!())
+    .build(context)
     .expect("error while building tauri application")
     .run(|app_handle, event| {
       if matches!(event, tauri::RunEvent::Exit) {

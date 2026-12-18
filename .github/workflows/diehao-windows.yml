@@ -1,0 +1,90 @@
+name: DieHao Xhui Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['diehao-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify release tag
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "diehao-v$version") {
+            throw "Expected diehao-v$version, got $env:GITHUB_REF_NAME"
+          }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+      - run: npm ci
+      - run: node scripts/fetch-sing-box.mjs --targets x86_64-pc-windows-msvc
+      - run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.desktop.conf.json --ci -- --locked
+      - name: Stage Windows installer
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis -Filter '*-setup.exe')
+          if ($installers.Count -ne 1) { throw "Expected one installer, got $($installers.Count)" }
+          Copy-Item -LiteralPath $installers[0].FullName -Destination "$env:RUNNER_TEMP/diehao-xhui-windows-x64-setup.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: diehao-xhui-windows-x64
+          path: ${{ runner.temp }}/diehao-xhui-windows-x64-setup.exe
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'xhui999w/multi-agent-account-manager'
+    needs: build
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: diehao-xhui-windows-x64
+      - name: Publish Windows release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring('diehao-v'.Length)
+          $releaseUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases"
+          $filename = 'diehao-xhui-windows-x64-setup.exe'
+          $installer = Get-Item -LiteralPath $filename
+          $notes = '叠号 Xhui Windows x64 独立安装包。随附的 sing-box 1.12.24 源码见 https://github.com/SagerNet/sing-box/tree/v1.12.24。'
+          $manifest = @{
+            version = $version
+            notes = $notes
+            pub_date = [DateTime]::UtcNow.ToString('o')
+            release_page_url = "$releaseUrl/tag/$tag"
+            platforms = @{
+              windows = @{
+                url = "$releaseUrl/download/$tag/$filename"
+                filename = $filename
+                sha256 = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                size = $installer.Length
+              }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM latest.json
+          gh release create $tag $filename latest.json --repo $env:GITHUB_REPOSITORY --verify-tag --title "叠号 Xhui $version" --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

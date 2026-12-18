@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.en.md)
 
+**叠号 Xhui** 是本仓库的 Windows 二次开发版本。[构建与上游同步](docs/fork-windows.md) · [分支版下载](https://github.com/xhui999w/multi-agent-account-manager/releases)
+
 [![Website](https://img.shields.io/badge/Website-diehao.ldjx7.qzz.io-1556e8?style=flat-square)](https://diehao.ldjx7.qzz.io)
 [![X](https://img.shields.io/badge/X-@ldjx__7-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/ldjx_7)
 [![Release](https://img.shields.io/github/v/release/ldjx7/multi-agent-account-manager?style=flat-square&label=Release)](https://github.com/ldjx7/multi-agent-account-manager/releases)

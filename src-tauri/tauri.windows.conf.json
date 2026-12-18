@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "叠号 Xhui",
+  "mainBinaryName": "diehao-xhui",
+  "identifier": "com.xhui999w.diehao",
+  "bundle": {
+    "publisher": "xhui999w",
+    "homepage": "https://github.com/xhui999w/multi-agent-account-manager",
+    "targets": ["nsis"],
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../docs/licenses/sing-box.txt": "sing-box-LICENSE.txt"
+    }
+  }
+}

@@ -4575,29 +4575,8 @@ fn ensure_cue_callback_scheme_registered(app_data_dir: &Path) -> Result<(), Stri
 
 #[cfg(windows)]
 fn ensure_cue_callback_scheme_registered(_app_data_dir: &Path) -> Result<(), String> {
-  use std::os::windows::process::CommandExt;
-
-  const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-  let exe = std::env::current_exe().map_err(|e| format!("获取当前程序路径失败: {e}"))?;
-  let cmd_val = format!("\"{}\" --cue-callback \"%1\"", exe.display());
-
-  let cmds: [&[&str]; 3] = [
-    &["add", r"HKCU\Software\Classes\cuedev", "/ve", "/d", "URL:Cue Auth Callback", "/f"],
-    &["add", r"HKCU\Software\Classes\cuedev", "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f"],
-    &["add", r"HKCU\Software\Classes\cuedev\shell\open\command", "/ve", "/d", &cmd_val, "/f"],
-  ];
-  for args in cmds {
-    let out = std::process::Command::new("reg.exe")
-      .creation_flags(CREATE_NO_WINDOW)
-      .args(args)
-      .output()
-      .map_err(|e| format!("注册 Windows 协议处理器失败: {e}"))?;
-    if !out.status.success() {
-      let err = String::from_utf8_lossy(&out.stderr);
-      return Err(format!("写入 cuedev:// 注册表失败: {}", err.trim()));
-    }
-  }
-  Ok(())
+  // Cue accepts only cue:// and cuedev://, which are shared system registrations.
+  Err("请点击「打开系统浏览器登录」，登录后粘贴 Cue 凭据".to_string())
 }
 
 #[cfg(all(desktop, not(any(target_os = "macos", windows))))]

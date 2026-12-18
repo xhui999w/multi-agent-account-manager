@@ -13589,7 +13589,6 @@ function renderNativeDirectStageCard(
   const canSwitchWebView = !isPureNative || (isXiaodou && !isMobilePlatform(state.platform));
   const supportsNativeSheet =
     state.platform === "macos" ||
-    state.platform === "windows" ||
     state.platform === "ios" ||
     state.platform === "android";
   const isAuthed = acc.authState === "authenticated";
@@ -22224,8 +22223,17 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     });
 
+    async function openCueLoginPage() {
+      await invoke<void>("open_external_url", { url: "https://cue.im/login" });
+    }
+
     document.querySelector("#cue-browser-login-btn")?.addEventListener("click", () => {
       void runCueStageAction(async () => {
+        if (snapshot?.platform === "windows") {
+          await openCueLoginPage();
+          cueShowTokenPaste = true;
+          return;
+        }
         snapshot = await invoke<ManagerSnapshot>("start_cue_browser_login", {
           uuid: activeCueUuid,
         });
@@ -22234,9 +22242,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
     document.querySelector("#cue-open-ext-btn")?.addEventListener("click", async () => {
       try {
-        await invoke<void>("open_external_url", {
-          url: "https://cue.im/login",
-        });
+        await openCueLoginPage();
       } catch (err) {
         cueStageError = String(err);
         rerenderPreservingScroll();
