@@ -27,7 +27,7 @@ npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis --config s
 
 安装包位于 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。应用与安装包自带原项目许可证，安装包也包含随附 sing-box 的许可证和源码地址。
 
-## 合并上游改良
+## 合并上游改良（自动剔除广告）
 
 首次克隆 Fork 后，用 `git remote add upstream https://github.com/ldjx7/multi-agent-account-manager.git` 设置上游。已经配置 `upstream` 的工作区直接从拉取开始：
 
@@ -38,7 +38,14 @@ git pull --ff-only origin main
 git merge upstream/main
 ```
 
-请先提交手头改动。若双方修改了同一处，解决冲突后提交，重新编译并测试，再执行 `git push origin main`。Fork 的 `main` 保留你的提交，后续仍可继续合并上游更新。
+请先提交手头改动。分支版固定采用以下去广告策略（改动极小，便于后续持续合并上游）：
+
+- **后端断源**（`src-tauri/src/welfare.rs`）：`fetch_sponsors`、`fetch_announcements`、`fetch_current_lottery` 在函数开头直接返回 disabled / empty，不发起请求、不显示横幅/侧栏/代理池赞助广告位或抽奖弹窗。
+- **README 去广告**：`README.md` 与 `README.en.md` 中的 `<!-- SPONSORS:START --> ... <!-- SPONSORS:END -->` 区块保持为空；合并上游若此处冲突，保留本地空区块即可。
+- **移除广告同步工作流**：已删除 `.github/workflows/sync-sponsors-readme.yml`；合并上游若提示该文件修改/删除冲突，保持删除（`git rm .github/workflows/sync-sponsors-readme.yml`）。
+- **自定义功能建议**：后续新增个人功能建议独立提交（或放在独立模块/文件中），与上游文件保持低耦合，这样每次 `git merge upstream/main` 都能快速无痛跟进上游核心功能。
+
+解决冲突后提交，重新编译并测试，再执行 `git push origin main`。
 
 ## 自动编译与发布
 
