@@ -17,6 +17,7 @@ mod protocol_client;
 mod protocol_cue;
 mod protocol_dot;
 mod protocol_gemini;
+mod meta_zh_patch;
 mod protocol_hark;
 mod protocol_muse;
 mod protocol_xiaodou;

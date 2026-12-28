@@ -2407,6 +2407,12 @@ impl SessionManager {
       } else {
         popup_builder
       };
+      // Fork customization: optional Chinese UI overlay strictly for accountscenter.meta.com popups.
+      let popup_builder = if !mgr_for_popup.is_ui_english() {
+        popup_builder.initialization_script(crate::meta_zh_patch::META_ACCOUNTS_CENTER_ZH_JS)
+      } else {
+        popup_builder
+      };
       #[cfg(target_os = "macos")]
       let popup_builder = popup_builder.user_agent(
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
