@@ -2449,6 +2449,14 @@ impl SessionManager {
               }
             );
             let _ = win.eval(&sync_js);
+            if !mgr_popup_load.is_ui_english() {
+              if let Some(h) = payload.url().host_str() {
+                let hl = h.to_ascii_lowercase();
+                if hl == "accountscenter.meta.com" || hl == "auth.meta.com" {
+                  let _ = win.eval(crate::meta_zh_patch::META_ACCOUNTS_CENTER_ZH_JS);
+                }
+              }
+            }
           }
         }
       })

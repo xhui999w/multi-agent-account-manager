@@ -1,14 +1,22 @@
-// Fork customization: lightweight, read-only Chinese UI overlay for accountscenter.meta.com.
-// Only modifies visible text nodes in the popup DOM; does not alter requests, cookies, or browser fingerprint.
+// Fork customization: lightweight, read-only Chinese UI overlay for Meta Accounts Center
+// (accountscenter.meta.com / auth.meta.com). Translates both English and Japanese UI strings.
+// Only modifies visible text nodes in the popup DOM; does not alter requests, cookies, or fingerprint.
 
 pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
 (() => {
-  if (window.__diehaoMetaZhInstalled) return;
   const host = (location.hostname || '').toLowerCase();
-  if (host !== 'accountscenter.meta.com') return;
+  if (host !== 'accountscenter.meta.com' && host !== 'auth.meta.com') return;
+
+  if (window.__diehaoMetaZhInstalled) {
+    if (typeof window.__diehaoMetaZhRescan === 'function') {
+      window.__diehaoMetaZhRescan();
+    }
+    return;
+  }
   window.__diehaoMetaZhInstalled = true;
 
   const EXACT = new Map([
+    // ==================== English ====================
     // Brand & navigation
     ['Meta Account', 'Meta 账户'],
     ['Meta Accounts Center', 'Meta 账户中心'],
@@ -50,7 +58,7 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     ['Not now', '暂不'],
     ['Skip', '跳过'],
 
-    // Contact info modal (Default contact info)
+    // Contact info modal
     ['Default contact info', '默认联系方式'],
     ["Use this to recognize your account across Meta apps. Changing your default won't change how you get notifications or log in.", '用于在不同 Meta 应用中识别你的账户。更改默认联系方式不会改变你接收通知或登录的方式。'],
     ['Preview', '预览'],
@@ -122,7 +130,7 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     ['Manage your passwords, login preferences and recovery methods.', '管理你的密码、登录偏好和账户恢复方式。'],
     ['Change your password regularly to keep your account secure.', '定期更改密码以保障账户安全。'],
 
-    // Personal details & account ownership
+    // Personal details & ownership
     ['Name', '姓名'],
     ['Date of birth', '出生日期'],
     ['Birthday', '生日'],
@@ -171,7 +179,7 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     ['Ads shown off Meta', '在 Meta 之外展示的广告'],
     ['Activity information from ad partners', '来自广告合作伙伴的动态信息'],
 
-    // Common actions & statuses
+    // Common actions & statuses (EN)
     ['Save', '保存'],
     ['Save changes', '保存更改'],
     ['Cancel', '取消'],
@@ -232,9 +240,229 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     ['Terms', '条款'],
     ['Privacy Policy', '隐私政策'],
     ['Cookies Policy', 'Cookie 政策'],
+
+    // ==================== Japanese ====================
+    // Brand & navigation (exact from screenshot + common Meta JP)
+    ['Metaアカウント', 'Meta 账户'],
+    ['Metaアカウントセンター', 'Meta 账户中心'],
+    ['アカウントセンター', '账户中心'],
+    ['アカウント設定', '账户设置'],
+    ['ホーム', '首页'],
+    ['プロフィール', '主页'],
+    ['アカウント', '账户'],
+    ['設定', '设置'],
+    ['ログインとセキュリティ', '登录与安全'],
+    ['パスワードとセキュリティ', '密码与安全'],
+    ['個人の詳細', '个人详情'],
+    ['個人の情報', '个人信息'],
+    ['あなたの情報とアクセス許可', '你的信息与权限'],
+    ['広告の好み', '广告偏好'],
+    ['広告設定', '广告设置'],
+    ['リンクされたエクスペリエンス', '互联体验'],
+    ['つながり機能', '互联体验'],
+    ['Metaペイ', 'Meta 支付'],
+    ['アカウントを管理', '管理账户'],
+    ['アカウントの管理', '管理账户'],
+    ['管理', '管理'],
+    ['お知らせ', '通知'],
+    ['通知', '通知'],
+    ['プライバシー', '隐私'],
+    ['言語', '语言'],
+    ['ヘルプ', '帮助'],
+    ['ヘルプセンター', '帮助中心'],
+
+    // Home screen & banner (exact from screenshot)
+    ['Metaアカウントについて', '关于你的 Meta 账户'],
+    ['新しくなった点や、これまでと同じ点についてご確認ください。', '了解有哪些新变化以及保持不变的内容。'],
+    ['Metaのアプリとデバイスでのアカウントの設定を管理します。', '管理你的账户在各个 Meta 应用和设备中的设置。'],
+    ['Metaのアプリとデバイスでのアカウントの設定を管理します。詳しくはこちら', '管理你的账户在各个 Meta 应用和设备中的设置。了解更多'],
+    ['Metaのアプリやデバイス間で設定を1か所でまとめて管理できます。', '在一处集中管理你在各个主页和 Meta 设备上的设置。'],
+    ['プロフィールとMetaデバイスの設定を1か所で管理できます。', '在一处集中管理你在各个主页和 Meta 设备上的设置。'],
+    ['詳しくはこちら', '了解更多'],
+    ['詳細を見る', '查看详情'],
+    ['もっと見る', '查看更多'],
+    ['さらに表示', '显示更多'],
+    ['閉じる', '关闭'],
+    ['はじめる', '开始使用'],
+    ['開始する', '开始使用'],
+    ['後で行う', '暂不'],
+    ['スキップ', '跳过'],
+
+    // Contact info (JP)
+    ['デフォルトの連絡先情報', '默认联系方式'],
+    ['デフォルトの連絡先', '默认联系方式'],
+    ['連絡先情報', '联系方式'],
+    ['連絡先情報の管理', '管理联系方式'],
+    ['連絡先情報を追加または編集', '添加或编辑联系方式'],
+    ['新しい連絡先を追加', '添加新联系方式'],
+    ['メールアドレスを追加', '添加电子邮箱'],
+    ['携帯電話番号を追加', '添加手机号'],
+    ['電話番号を追加', '添加手机号'],
+    ['メールアドレス', '电子邮箱'],
+    ['携帯電話番号', '手机号'],
+    ['電話番号', '电话号码'],
+    ['メール', '邮箱'],
+    ['メールアドレスを削除', '删除邮箱'],
+    ['電話番号を削除', '删除手机号'],
+    ['連絡先情報を編集', '编辑联系方式'],
+    ['プレビュー', '预览'],
+    ['デフォルト', '默认'],
+    ['認証済み', '已验证'],
+    ['確認済み', '已验证'],
+    ['未認証', '未验证'],
+    ['未確認', '未验证'],
+    ['確認待ち', '等待验证'],
+    ['メイン', '主要'],
+    ['ログインに使用', '用于登录'],
+    ['メールアドレスを認証', '验证邮箱'],
+    ['メールアドレスの確認', '验证邮箱'],
+    ['携帯電話番号を認証', '验证手机号'],
+    ['Metaアプリ間でアカウントを識別するために使用されます。デフォルトを変更しても、通知の受け取り方法やログイン方法は変更されません。', '用于在不同 Meta 应用中识别你的账户。更改默认联系方式不会改变你接收通知或登录的方式。'],
+
+    // Security & login (JP)
+    ['パスワードの変更', '更改密码'],
+    ['パスワードを変更', '更改密码'],
+    ['現在のパスワード', '当前密码'],
+    ['新しいパスワード', '新密码'],
+    ['新しいパスワード(再入力)', '再次输入新密码'],
+    ['新しいパスワード（再入力）', '再次输入新密码'],
+    ['新しいパスワードの確認', '确认新密码'],
+    ['パスワードを忘れた場合', '忘记密码？'],
+    ['パスワードを忘れた場合?', '忘记密码？'],
+    ['パスワードをお忘れですか？', '忘记密码？'],
+    ['二段階認証', '双重验证'],
+    ['二段階認証をオンにする', '开启双重验证'],
+    ['パスキー', '通行密钥'],
+    ['パスキーを作成', '创建通行密钥'],
+    ['パスキーの管理', '管理通行密钥'],
+    ['保存されたログイン情報', '已保存的登录信息'],
+    ['ログインしている場所', '登录设备与位置'],
+    ['ログイン中のデバイス', '登录设备'],
+    ['デバイス', '设备'],
+    ['ログインアラート', '登录提醒'],
+    ['最近のメール', '近期邮件'],
+    ['Metaからのメール', '来自 Meta 的邮件'],
+    ['セキュリティチェック', '安全检查'],
+    ['セキュリティ', '安全'],
+    ['その他', '其他'],
+    ['ログアウトするデバイスを選択', '选择要退出的设备'],
+    ['他のデバイスからログアウト', '退出其他设备'],
+    ['ログアウト', '退出登录'],
+    ['このデバイスを信頼する', '信任此设备'],
+    ['現在アクティブ', '当前在线'],
+    ['オンライン', '当前在线'],
+    ['このデバイス', '此设备'],
+    ['認証アプリ', '身份验证器应用'],
+    ['テキストメッセージ(SMS)', '短信验证码（SMS）'],
+    ['テキストメッセージ（SMS）', '短信验证码（SMS）'],
+    ['セキュリティキー', '安全密钥'],
+    ['リカバリーコード', '恢复代码'],
+    ['バックアップコード', '备用代码'],
+    ['追加の方法', '其他验证方式'],
+
+    // Personal details & ownership (JP)
+    ['名前', '姓名'],
+    ['氏名', '姓名'],
+    ['生年月日', '出生日期'],
+    ['誕生日', '生日'],
+    ['本人確認', '身份确认'],
+    ['アカウントの所有権とコントロール', '账户所有权与控制'],
+    ['アカウントの利用解除または削除', '停用或删除账户'],
+    ['利用解除または削除', '停用或删除'],
+    ['アカウントを利用解除', '停用账户'],
+    ['アカウントを削除', '删除账户'],
+    ['完全に削除', '永久删除'],
+    ['一時的に利用解除', '暂时停用'],
+    ['追悼アカウント', '纪念账户'],
+    ['国', '国家/地区'],
+    ['地域', '地区'],
+
+    // Information & permissions (JP)
+    ['情報にアクセス', '访问你的信息'],
+    ['情報をダウンロード', '下载你的信息'],
+    ['情報をエクスポート', '导出你的信息'],
+    ['情報のコピーを転送', '传输信息副本'],
+    ['Metaテクノロジー外のアクティビティ', '你在 Meta 技术外的动态'],
+    ['検索履歴', '搜索记录'],
+    ['情報を管理', '管理你的信息'],
+    ['連絡先をアップロード', '上传联系人'],
+    ['連絡先を管理', '管理联系人'],
+
+    // Meta Pay & orders (JP)
+    ['注文と支払い', '订单与支付'],
+    ['支払い方法', '支付方式'],
+    ['支払い方法を追加', '添加支付方式'],
+    ['お支払い履歴', '账单记录'],
+    ['サブスクリプション', '订阅'],
+    ['有効なサブスクリプションはありません', '暂无有效订阅'],
+    ['配送先住所', '收货地址'],
+    ['取引履歴', '交易记录'],
+
+    // Common actions & statuses (JP)
+    ['保存', '保存'],
+    ['変更を保存', '保存更改'],
+    ['キャンセル', '取消'],
+    ['完了', '完成'],
+    ['確認', '确认'],
+    ['次へ', '下一步'],
+    ['続行', '继续'],
+    ['続ける', '继续'],
+    ['戻る', '返回'],
+    ['削除', '删除'],
+    ['削除する', '删除'],
+    ['編集', '编辑'],
+    ['編集する', '编辑'],
+    ['追加', '添加'],
+    ['追加する', '添加'],
+    ['更新', '更新'],
+    ['変更', '更改'],
+    ['送信', '提交'],
+    ['適用', '应用'],
+    ['認証', '验证'],
+    ['コードを送信', '发送验证码'],
+    ['コードを入力', '输入验证码'],
+    ['認証コードを入力', '输入验证码'],
+    ['コードを再送信', '重新发送验证码'],
+    ['パスワードを入力', '请输入你的密码'],
+    ['パスワード', '密码'],
+    ['パスワードの確認', '确认密码'],
+    ['はい', '是'],
+    ['いいえ', '否'],
+    ['オン', '开启'],
+    ['オフ', '关闭'],
+    ['有効', '已开启'],
+    ['無効', '已关闭'],
+    ['オンにする', '开启'],
+    ['オフにする', '关闭'],
+    ['再試行', '重试'],
+    ['もう一度試す', '重试'],
+    ['検索', '搜索'],
+    ['読み込み中...', '加载中…'],
+    ['読み込み中…', '加载中…'],
+    ['エラーが発生しました', '出错了'],
+    ['エラーが発生しました。もう一度お試しください。', '出错了，请重试。'],
+    ['保存しました', '已保存'],
+    ['更新しました', '已更新'],
+    ['追加しました', '已添加'],
+    ['削除しました', '已删除'],
+    ['エラー', '错误'],
+    ['警告', '警告'],
+    ['任意', '选填'],
+    ['必須', '必填'],
+    ['すべて', '全部'],
+    ['なし', '无'],
+    ['すべて選択', '全选'],
+    ['コピー', '复制'],
+    ['コピーしました', '已复制'],
+    ['すべて見る', '查看全部'],
+    ['レビュー', '查看'],
+    ['利用規約', '条款'],
+    ['プライバシーポリシー', '隐私政策'],
+    ['Cookieポリシー', 'Cookie 政策'],
   ]);
 
   const PATTERNS = [
+    // EN
     [/^\+(\d+)\s+more$/i, '另有 $1 项'],
     [/^(\d+)\s+other\s+devices?$/i, '另有 $1 台设备'],
     [/^(\d+)\s+accounts?$/i, '$1 个账户'],
@@ -242,9 +470,17 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     [/^Last changed\s+(.+)$/i, '上次更改：$1'],
     [/^Added\s+on\s+(.+)$/i, '添加于 $1'],
     [/^Meta Account\s*·\s*(.+)$/i, 'Meta 账户 · $1'],
+    // JP
+    [/^他(\d+)件$/, '另有 $1 项'],
+    [/^他の(\d+)台のデバイス$/, '另有 $1 台设备'],
+    [/^(\d+)件のアカウント$/, '$1 个账户'],
+    [/^(\d+)件のプロフィール$/, '$1 个主页'],
+    [/^最終更新[:：]?\s*(.+)$/, '上次更新：$1'],
+    [/^Metaアカウント\s*·\s*(.+)$/, 'Meta 账户 · $1'],
   ];
 
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'INPUT', 'TEXTAREA', 'CODE', 'PRE', 'OPTION']);
+  const HAS_JP_RE = /[\u3040-\u30ff]/;
 
   function shouldSkipNode(node) {
     const el = node.parentElement;
@@ -260,7 +496,6 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     if (!match) return raw;
     const [, lead, core, trail] = match;
     if (!core || core.length > 260) return raw;
-    // Skip emails, URLs, or pure numbers
     if (core.includes('@') || /^https?:\/\//i.test(core) || /^[\d\s.,:+\-/#]+$/.test(core)) {
       return raw;
     }
@@ -268,11 +503,23 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     if (direct !== undefined) {
       return lead + direct + trail;
     }
-    // Normalized single-space lookup
     const norm = core.replace(/\s+/g, ' ');
     const normHit = EXACT.get(norm);
     if (normHit !== undefined) {
       return lead + normHit + trail;
+    }
+    if (HAS_JP_RE.test(core)) {
+      const compact = core.replace(/\s+/g, '');
+      const compactHit = EXACT.get(compact);
+      if (compactHit !== undefined) {
+        return lead + compactHit + trail;
+      }
+      for (let i = 0; i < PATTERNS.length; i++) {
+        const [re, rep] = PATTERNS[i];
+        if (re.test(compact)) {
+          return lead + compact.replace(re, rep) + trail;
+        }
+      }
     }
     for (let i = 0; i < PATTERNS.length; i++) {
       const [re, rep] = PATTERNS[i];
@@ -319,6 +566,18 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
     }
   }
 
+  function rescan() {
+    if (applying || !document.body) return;
+    applying = true;
+    try {
+      applyTitle();
+      translateSubtree(document.body);
+    } catch (_) {}
+    applying = false;
+  }
+
+  window.__diehaoMetaZhRescan = rescan;
+
   const pendingRoots = new Set();
   let scheduled = false;
 
@@ -351,14 +610,7 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
   }
 
   function start() {
-    if (document.body) {
-      applying = true;
-      try {
-        applyTitle();
-        translateSubtree(document.body);
-      } catch (_) {}
-      applying = false;
-    }
+    rescan();
     const obs = new MutationObserver((mutations) => {
       if (applying) return;
       for (const m of mutations) {
@@ -376,6 +628,9 @@ pub const META_ACCOUNTS_CENTER_ZH_JS: &str = r#"
       subtree: true,
       characterData: true,
     });
+    // One extra pass after initial SPA hydration settles
+    window.setTimeout(rescan, 600);
+    window.setTimeout(rescan, 1800);
   }
 
   if (document.readyState === 'loading') {
@@ -391,9 +646,11 @@ mod tests {
   use super::META_ACCOUNTS_CENTER_ZH_JS;
 
   #[test]
-  fn meta_zh_patch_is_scoped_to_accountscenter() {
+  fn meta_zh_patch_is_scoped_and_covers_en_and_jp() {
     assert!(META_ACCOUNTS_CENTER_ZH_JS.contains("host !== 'accountscenter.meta.com'"));
     assert!(META_ACCOUNTS_CENTER_ZH_JS.contains("Default contact info"));
     assert!(META_ACCOUNTS_CENTER_ZH_JS.contains("默认联系方式"));
+    assert!(META_ACCOUNTS_CENTER_ZH_JS.contains("Metaアカウントについて"));
+    assert!(META_ACCOUNTS_CENTER_ZH_JS.contains("詳しくはこちら"));
   }
 }
