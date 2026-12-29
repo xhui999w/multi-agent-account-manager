@@ -369,7 +369,7 @@ pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
         name: "Gemini · Google".to_string(),
         short_name: "Gemini".to_string(),
         enabled: true,
-        status_text: "暂未支持".to_string(),
+        status_text: "已启用".to_string(),
         entry_url: "https://gemini.google.com/app".to_string(),
         homepage_url: "https://gemini.google.com/app".to_string(),
         callback_origins: vec!["https://gemini.google.com".to_string()],
