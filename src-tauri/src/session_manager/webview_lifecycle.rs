@@ -671,7 +671,8 @@ impl SessionManager {
                 || a.provider_id.is_muse()
                 || a.provider_id.is_xiaodou()
                 || a.provider_id.is_dot()
-                || a.provider_id.is_gemini())
+                || a.provider_id.is_gemini()
+                || crate::agent_backend::is_plugin_protocol_capable(&a.provider_id))
           })
           .map(|a| AccountKey {
             provider_id: a.provider_id.clone(),
@@ -888,7 +889,8 @@ impl SessionManager {
                   || a.provider_id.is_muse()
                   || a.provider_id.is_xiaodou()
                   || a.provider_id.is_dot()
-                  || a.provider_id.is_gemini())
+                  || a.provider_id.is_gemini()
+                  || crate::agent_backend::is_plugin_protocol_capable(&a.provider_id))
             })
             .map(|a| AccountKey {
               provider_id: a.provider_id.clone(),
@@ -990,6 +992,7 @@ impl SessionManager {
           (key.provider_id.is_xiaodou()
             || key.provider_id.is_dot()
             || key.provider_id.is_gemini()
+            || crate::agent_backend::is_plugin_protocol_capable(&key.provider_id)
             || (cfg!(mobile) && (key.provider_id.is_hark() || key.provider_id.is_muse())))
             && acc.lightweight_chat
             && acc.auth_state != AuthState::Authenticated,
@@ -1005,20 +1008,27 @@ impl SessionManager {
       self.trigger_cloud_pull_on_resume(app, 25_000);
     }
     if needs_cue_probe {
-      let cookie_header = self
-        .read_cue_cookie_header_for_key(app, &key)
-        .await
-        .unwrap_or_default();
-      if crate::protocol_cue::extract_cue_token(&cookie_header).is_some() {
-        let _ = self.refresh_cue_account_status(app, &key.uuid).await;
-      }
+      let mgr_bg = Arc::clone(self);
+      let app_bg = app.clone();
+      let key_bg = key.clone();
+      tauri::async_runtime::spawn(async move {
+        let cookie_header = mgr_bg
+          .read_cue_cookie_header_for_key(&app_bg, &key_bg)
+          .await
+          .unwrap_or_default();
+        if crate::protocol_cue::extract_cue_token(&cookie_header).is_some() {
+          let _ = mgr_bg.refresh_cue_account_status(&app_bg, &key_bg.uuid).await;
+        }
+      });
     } else if needs_lw_probe {
-      let _ = self
-        .refresh_lightweight_account_status(app, key.clone(), false)
-        .await;
-    }
-    if (needs_cue_probe || needs_lw_probe) && self.current_seq.load(Ordering::SeqCst) != next_seq {
-      return Ok(self.get_snapshot().await);
+      let mgr_bg = Arc::clone(self);
+      let app_bg = app.clone();
+      let key_bg = key.clone();
+      tauri::async_runtime::spawn(async move {
+        let _ = mgr_bg
+          .refresh_lightweight_account_status(&app_bg, key_bg, false)
+          .await;
+      });
     }
 
     #[cfg(desktop)]
@@ -1167,16 +1177,18 @@ impl SessionManager {
             Self::apply_desktop_layout_locked(app, &locked);
             let snap = Self::snapshot_from_locked(&locked);
             drop(locked);
-            if key.provider_id.is_cue() {
+            if key.provider_id.is_cue() && !needs_cue_probe {
               let mgr_bg = Arc::clone(self);
               let app_bg = app.clone();
               let uuid_bg = key.uuid.clone();
               tauri::async_runtime::spawn(async move {
                 let _ = mgr_bg.refresh_cue_account_status(&app_bg, &uuid_bg).await;
               });
-            } else if (key.provider_id.is_xiaodou()
-              || key.provider_id.is_dot()
-              || key.provider_id.is_gemini())
+            } else if !needs_lw_probe
+              && (key.provider_id.is_xiaodou()
+                || key.provider_id.is_dot()
+                || key.provider_id.is_gemini()
+                || crate::agent_backend::is_plugin_protocol_capable(&key.provider_id))
               && acc.auth_state == AuthState::Authenticated
             {
               let mgr_bg = Arc::clone(self);
@@ -1905,13 +1917,18 @@ impl SessionManager {
     let mut has_response_type = false;
     let mut has_scope = false;
     let mut has_state = false;
+    let mut has_github_flow_param = false;
     for (k, _) in url.query_pairs() {
       match k.as_ref() {
         "client_id" => has_client_id = true,
         "redirect_uri" => has_redirect_uri = true,
         "response_type" => has_response_type = true,
         "scope" => has_scope = true,
-        "state" => has_state = true,
+        "state" => {
+          has_state = true;
+          has_github_flow_param = true;
+        }
+        "setup_action" | "installation_id" | "return_to" => has_github_flow_param = true,
         _ => {}
       }
     }
@@ -1931,9 +1948,27 @@ impl SessionManager {
       "/sso",
       "/login/oauth",
       "/dialog/oauth",
+      "/installations",
+      "/login/device",
+      "/sessions/two-factor",
+      "/sessions/verified-device",
     ];
     if oauth_paths.iter().any(|kw| path.contains(kw)) {
       return true;
+    }
+    if crate::providers::host_matches(&host_lc, "github.com") {
+      if path == "/login"
+        || path.starts_with("/login/")
+        || path == "/session"
+        || path.starts_with("/sessions/")
+        || path.starts_with("/settings/installations")
+        || path.starts_with("/settings/connections")
+        || (path.starts_with("/apps/") && path.contains("/installations"))
+        || (has_github_flow_param
+          && (path.starts_with("/apps/") || path.starts_with("/login")))
+      {
+        return true;
+      }
     }
     let broker_and_auth_hosts = [
       "pipedream.com",
@@ -1976,7 +2011,17 @@ impl SessionManager {
     if auth_hosts.iter().any(|kw| host.contains(kw)) {
       return true;
     }
-    let auth_paths = ["/login", "/signin", "/oauth", "/authorize", "/auth", "/sso"];
+    let auth_paths = [
+      "/login",
+      "/signin",
+      "/oauth",
+      "/authorize",
+      "/auth",
+      "/sso",
+      "/installations",
+      "/session",
+      "/two-factor",
+    ];
     auth_paths.iter().any(|kw| path.contains(kw))
   }
 
@@ -2128,7 +2173,8 @@ impl SessionManager {
           if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
           const host = url.hostname.toLowerCase();
           if (matches(host, 'accounts.google.com')) return;
-          if (/[?&](?:client_id|redirect_uri|response_type)=/i.test(url.search) || /\/(?:oauth|authorize|connect|connectors|sso)\b/i.test(url.pathname)) return;
+          if (/[?&](?:client_id|redirect_uri|response_type)=/i.test(url.search) || /\/(?:oauth|authorize|connect|connectors|sso|installations)\b/i.test(url.pathname)) return;
+          if ((host === 'github.com' || host.endsWith('.github.com')) && /^\/(?:apps\/[^/]+\/installations|login(?:\/|$)|sessions?(?:\/|$)|settings\/installations)/i.test(url.pathname)) return;
           const captcha = (host === 'google.com' || host === 'www.google.com') && url.pathname.startsWith('/recaptcha');
           if (url.protocol === 'https:' && !shims.includes(host) &&
               (captcha || allowed.some(domain => domain === '*' || matches(host, domain)))) return;
@@ -3797,7 +3843,14 @@ impl SessionManager {
       let Some(uuid) = normalize_uuid(raw_uuid) else {
         return Ok(());
       };
-      if provider_id.is_external() || provider_id.is_cue() || provider_id.is_xiaodou() || provider_id.is_dot() || provider_id.is_gemini() {
+      if provider_id.is_external()
+        || provider_id.is_cue()
+        || provider_id.is_xiaodou()
+        || provider_id.is_dot()
+        || provider_id.is_gemini()
+        || crate::agent_backend::is_plugin_protocol_capable(&provider_id)
+        || crate::agent_backend::requires_fingerprint_browser(&provider_id)
+      {
         return Ok(());
       }
       if !resolve_provider(&provider_id).is_some_and(|s| s.info.enabled) {
@@ -3880,7 +3933,14 @@ impl SessionManager {
             HashSet::new()
           };
           let is_eligible_cold = |a: &&AccountRecord| {
-            if a.provider_id.is_cue() || a.provider_id.is_xiaodou() || a.provider_id.is_dot() || a.provider_id.is_gemini() || a.lightweight_chat {
+            if a.provider_id.is_cue()
+              || a.provider_id.is_xiaodou()
+              || a.provider_id.is_dot()
+              || a.provider_id.is_gemini()
+              || crate::agent_backend::is_plugin_protocol_capable(&a.provider_id)
+              || crate::agent_backend::requires_fingerprint_browser(&a.provider_id)
+              || a.lightweight_chat
+            {
               return false;
             }
             if !resolve_provider(&a.provider_id).is_some_and(|s| s.info.enabled) {
@@ -5211,7 +5271,13 @@ impl SessionManager {
         }
         if key.provider_id.is_muse() && probe.video_limit_hit && !last_video_limit_hit {
           if !mgr.is_account_video_cooled(&key.provider_id, &key.uuid).await {
-            mgr.mark_muse_video_quota_cooldown(&app, &key.uuid).await;
+            mgr
+              .mark_muse_video_quota_cooldown_with_reason(
+                &app,
+                &key.uuid,
+                probe.video_limit_reason.as_deref(),
+              )
+              .await;
           }
         }
         last_video_limit_hit = probe.video_limit_hit;
@@ -5495,6 +5561,12 @@ impl SessionManager {
       .get("videoLimitHit")
       .and_then(|v| v.as_bool())
       .unwrap_or(false);
+    let video_limit_reason = val
+      .get("videoLimitReason")
+      .and_then(|v| v.as_str())
+      .map(str::trim)
+      .filter(|s| !s.is_empty())
+      .map(ToString::to_string);
 
     Some(DesktopProbeResult {
       is_auth,
@@ -5511,6 +5583,7 @@ impl SessionManager {
       quota_detail,
       pending_hotkey,
       video_limit_hit,
+      video_limit_reason,
     })
   }
 
@@ -5521,7 +5594,8 @@ impl SessionManager {
         || key.provider_id.is_muse()
         || key.provider_id.is_xiaodou()
         || key.provider_id.is_dot()
-        || key.provider_id.is_gemini())
+        || key.provider_id.is_gemini()
+        || crate::agent_backend::is_plugin_protocol_capable(&key.provider_id))
     {
       return true;
     }
@@ -5651,9 +5725,6 @@ impl SessionManager {
     }
 
     if store_changed {
-      if target.auth_state != AuthState::LoggedOut {
-        target.auth_updated_at_ms = now_ms();
-      }
       target.auth_state = AuthState::LoggedOut;
       if revert_placeholder {
         target.alias = "待登录账号".to_string();
@@ -5692,6 +5763,28 @@ impl SessionManager {
     view_instance_id: u64,
     reason: &str,
   ) {
+    {
+      let locked = self.inner.lock().await;
+      let pdir = locked.app_data_dir.join("profiles").join(&key.uuid);
+      let recently_synced = locked
+        .recent_synced_cookie_keys
+        .get(&key)
+        .is_some_and(|ts| now_ms().saturating_sub(*ts) <= 180_000);
+      if view_instance_id == 0
+        && recently_synced
+        && (Self::load_deferred_windows_cookies(&pdir).is_some()
+          || !reason.starts_with("webview"))
+      {
+        crate::observability::log_account_audit(
+          key.provider_id.as_str(),
+          &key.uuid,
+          "auth_state",
+          "preserve_synced",
+          reason,
+        );
+        return;
+      }
+    }
     self.invalidate_windows_protocol_cookie_cache(&base_account_key(&key));
     self.invalidate_sync_cookie_cache(&base_account_key(&key));
     if key.provider_id.is_cue() {
@@ -5907,10 +6000,23 @@ impl SessionManager {
           .as_deref()
           .and_then(crate::storage::normalize_account_email)
       });
-    if let Some(email) = detected_email {
+    let prev_email = target.account_email.clone();
+    let email_changed = detected_email
+      .as_deref()
+      .is_some_and(|e| prev_email.as_deref() != Some(e));
+    if let Some(ref email) = detected_email {
       if target.account_email.as_deref() != Some(email.as_str()) {
-        target.account_email = Some(email);
+        target.account_email = Some(email.clone());
         changed = true;
+      }
+    }
+    if email_changed {
+      if let (Some(old_email), Some(new_email)) = (&prev_email, &detected_email) {
+        if target.alias.eq_ignore_ascii_case(old_email) {
+          target.alias = new_email.clone();
+          alias_updated = Some(new_email.clone());
+          changed = true;
+        }
       }
     }
 
@@ -5950,7 +6056,7 @@ impl SessionManager {
           .avatar_url
           .as_deref()
           .is_some_and(|cur| cur.starts_with("data:image/") && cur.len() >= 1200);
-        let degraded = existing_rich && clean_av.len() < 900;
+        let degraded = !email_changed && existing_rich && clean_av.len() < 900;
         if !degraded && target.avatar_url.as_deref() != Some(clean_av) {
           target.avatar_url = Some(clean_av.to_string());
           changed = true;
@@ -5958,10 +6064,11 @@ impl SessionManager {
       } else if (clean_av.starts_with("https://") || clean_av.starts_with("http://"))
         && clean_av.len() < 2048
       {
-        let has_cached_data = target
-          .avatar_url
-          .as_deref()
-          .is_some_and(|cur| cur.starts_with("data:image/"));
+        let has_cached_data = !email_changed
+          && target
+            .avatar_url
+            .as_deref()
+            .is_some_and(|cur| cur.starts_with("data:image/"));
         if !has_cached_data && target.avatar_url.as_deref() != Some(clean_av) {
           target.avatar_url = Some(clean_av.to_string());
           changed = true;
@@ -5997,13 +6104,41 @@ impl SessionManager {
       && (became_authenticated
         || (target.cookie_expires_at_ms.is_none() && !target.cookie_session_only));
 
+    let duplicate_notice = if email_changed || became_authenticated {
+      detected_email.as_deref().and_then(|email| {
+        locked
+          .store
+          .accounts
+          .iter()
+          .find(|a| {
+            a.provider_id == key.provider_id
+              && a.uuid != key.uuid
+              && a.account_email
+                .as_deref()
+                .is_some_and(|e| e.eq_ignore_ascii_case(email))
+          })
+          .map(|other| {
+            format!(
+              "检测到当前槽位与「{}」登录了同一账号（{}），可能因系统浏览器复用会话导致重复登录，请重新登录或切换浏览器账号",
+              other.alias, email
+            )
+          })
+      })
+    } else {
+      None
+    };
+    let has_duplicate_notice = duplicate_notice.is_some();
+    if let Some(msg) = duplicate_notice {
+      locked.notice = Some(msg);
+    }
+
     let snap_opt = if changed {
       if locked.persist_metadata().is_ok() {
         Some(Self::snapshot_from_locked(locked))
       } else {
         None
       }
-    } else if cleared_err {
+    } else if cleared_err || has_duplicate_notice {
       Some(Self::snapshot_from_locked(locked))
     } else {
       None
@@ -6066,7 +6201,7 @@ impl SessionManager {
       )
     };
 
-    if became_authenticated {
+    if became_authenticated && view_instance_id > 0 {
       self.invalidate_windows_protocol_cookie_cache(&base_account_key(&key));
       self.invalidate_sync_cookie_cache(&base_account_key(&key));
       let pdir = {
